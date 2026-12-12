@@ -1,0 +1,10 @@
+{
+  "name": "Pátio Florestal",
+  "short_name": "Pátio Florestal",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#166534",
+  "description": "Controle de estoque de madeira"
+}
