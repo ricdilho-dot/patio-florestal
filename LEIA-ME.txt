@@ -1,0 +1,7 @@
+PÁTIO FLORESTAL 2.20 — INSTALAÇÃO OFICIAL LIMPA
+
+Esta cópia inicia vazia e usa uma área de armazenamento própria, separada da versão de testes. Estoque, entradas, saídas, histórico e cadastros começam vazios. A primeira tora será 0001.
+
+Inclui manifest e service worker para instalação como PWA e cache offline. Para o Chrome oferecer “Instalar aplicativo”, os arquivos precisam estar publicados em um endereço HTTPS. Abrir o index.html diretamente pelo gerenciador de arquivos não instala o PWA.
+
+IMPORTANTE: esta pasta ainda NÃO é um APK. Não apague a versão de testes. Antes de iniciar a operação real, teste o backup e a restauração.
