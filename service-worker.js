@@ -1,4 +1,4 @@
-const CACHE_NAME = "patio-florestal-v224";
+const CACHE_NAME = "patio-florestal-v225";
 
 const FILES_TO_CACHE = [
   "./",
@@ -27,10 +27,28 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
 
+  // Sempre buscar a versão mais recente da página do aplicativo.
+  // Se estiver sem internet, usar a cópia salva.
+  const isPage = event.request.mode === "navigate" ||
+    new URL(event.request.url).pathname.endsWith("/index.html") ||
+    new URL(event.request.url).pathname.endsWith("/");
+
+  if (isPage) {
+    event.respondWith(
+      fetch(event.request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;
-
       return fetch(event.request).then(response => {
         if (response.ok) {
           const copy = response.clone();
