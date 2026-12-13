@@ -51,12 +51,12 @@
 <script>
 const KEY='patio_florestal_2_20_oficial';let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!db||!Array.isArray(db.logs))db={loads:[],logs:[],events:[]};db.exits=db.exits||[];db.events=db.events||[];db.edits=db.edits||[];db.loads=db.loads||[];db.catalogs=db.catalogs||{species:[],drivers:[],suppliers:[]};['species','drivers','suppliers'].forEach(k=>db.catalogs[k]=Array.isArray(db.catalogs[k])?db.catalogs[k]:[]);db.loads.forEach(l=>{if(l.species)addCatalogValue('species',l.species);if(l.driver)addCatalogValue('drivers',l.driver);if(l.supplier)addCatalogValue('suppliers',l.supplier)});db.logs.forEach(x=>{if(x.species)addCatalogValue('species',x.species)});db.exits.forEach(e=>{if(e.driver)addCatalogValue('drivers',e.driver)});db.nextLogNumber=Math.max(1,Number(db.nextLogNumber)||1,...db.logs.map(x=>{let m=String(x.id).match(/^(\d+)/);return m?Number(m[1])+1:1;}));
 db.exits.forEach(e=>{if(!Array.isArray(e.logSnapshots))e.logSnapshots=(e.logIds||[]).map(id=>db.logs.find(x=>x.id===id)).filter(Boolean).map(x=>({id:x.id,loadId:x.loadId,species:x.species,rodo:x.rodo,len:x.len,volume:x.volume}))});db.logs.forEach(x=>{if(Number.isFinite(+x.rodo)&&Number.isFinite(+x.len)){x.gross=(x.rodo*x.rodo*x.len/16)/1000000;x.discount=x.kind==='oco'?x.o1*x.o2*x.len/1000000:x.kind==='mancha'?x.o1*x.o2*x.len/2000000:0;x.volume=Math.max(0,x.gross-x.discount)}});const $ = id => document.getElementById(id);$('date').value=new Date().toISOString().slice(0,10);$('exitDate').value=new Date().toISOString().slice(0,10);
-function persist(){localStorage.setItem(KEY,JSON.stringify(db));render();if(remoteReady&&!applyingRemote)scheduleRemoteSave()}function addCatalogValue(type,value){value=String(value||'').trim();if(!value)return;if(!db.catalogs)db.catalogs={species:[],drivers:[],suppliers:[]};if(!db.catalogs[type])db.catalogs[type]=[];if(!db.catalogs[type].some(x=>x.toLowerCase()===value.toLowerCase()))db.catalogs[type].push(value);db.catalogs[type].sort((a,b)=>a.localeCompare(b,'pt-BR'))}function fillSelect(el,type,placeholder){if(!el)return;let old=el.value;el.innerHTML='<option value="">'+placeholder+'</option>'+(db.catalogs[type]||[]).map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');if((db.catalogs[type]||[]).includes(old))el.value=old}function refreshCatalogSelects(){fillSelect($('supplier'),'suppliers','Selecione um fornecedor');fillSelect($('driver'),'drivers','Selecione um motorista');fillSelect($('species'),'species','Selecione uma espécie');fillSelect($('exitDriver'),'drivers','Selecione um motorista');document.querySelectorAll('.logSpecies').forEach(el=>fillSelect(el,'species','Selecione a espécie'))}function drawCatalogs(){let k=$('catalogType').value,labels={species:'Espécies',drivers:'Motoristas',suppliers:'Fornecedores'};let vals=db.catalogs[k]||[];$('catalogList').innerHTML='<h3>'+labels[k]+' cadastrados ('+vals.length+')</h3>'+(vals.length?vals.map((v,i)=>'<div class="row"><b>'+esc(v)+'</b><button class="btn danger" style="float:right" onclick="removeCatalog(&quot;'+k+'&quot;,'+i+')">Excluir da lista</button></div>').join(''):'<div class="empty">Nenhum nome cadastrado.</div>')}function removeCatalog(k,i){if(!confirm('Retirar este nome da lista? Os lançamentos antigos serão preservados.'))return;db.catalogs[k].splice(i,1);persist();refreshCatalogSelects();drawCatalogs()}$('catalogAdd').onclick=()=>{let k=$('catalogType').value,v=$('catalogName').value.trim();if(!v)return alert('Digite um nome.');if((db.catalogs[k]||[]).some(x=>x.toLowerCase()===v.toLowerCase()))return alert('Este nome já está cadastrado.');addCatalogValue(k,v);$('catalogName').value='';persist();refreshCatalogSelects();drawCatalogs();alert('Cadastro adicionado!')};$('catalogType').onchange=drawCatalogs;function fmt(n){return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:3})}function fmt3(n){return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3})}function fmtCm(n){return Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function persist(){localStorage.setItem(KEY,JSON.stringify(db));render();if(remoteReady&&!applyingRemote)return scheduleRemoteSave();return Promise.resolve(true)}function addCatalogValue(type,value){value=String(value||'').trim();if(!value)return;if(!db.catalogs)db.catalogs={species:[],drivers:[],suppliers:[]};if(!db.catalogs[type])db.catalogs[type]=[];if(!db.catalogs[type].some(x=>x.toLowerCase()===value.toLowerCase()))db.catalogs[type].push(value);db.catalogs[type].sort((a,b)=>a.localeCompare(b,'pt-BR'))}function fillSelect(el,type,placeholder){if(!el)return;let old=el.value;el.innerHTML='<option value="">'+placeholder+'</option>'+(db.catalogs[type]||[]).map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');if((db.catalogs[type]||[]).includes(old))el.value=old}function refreshCatalogSelects(){fillSelect($('supplier'),'suppliers','Selecione um fornecedor');fillSelect($('driver'),'drivers','Selecione um motorista');fillSelect($('species'),'species','Selecione uma espécie');fillSelect($('exitDriver'),'drivers','Selecione um motorista');document.querySelectorAll('.logSpecies').forEach(el=>fillSelect(el,'species','Selecione a espécie'))}function drawCatalogs(){let k=$('catalogType').value,labels={species:'Espécies',drivers:'Motoristas',suppliers:'Fornecedores'};let vals=db.catalogs[k]||[];$('catalogList').innerHTML='<h3>'+labels[k]+' cadastrados ('+vals.length+')</h3>'+(vals.length?vals.map((v,i)=>'<div class="row"><b>'+esc(v)+'</b><button class="btn danger" style="float:right" onclick="removeCatalog(&quot;'+k+'&quot;,'+i+')">Excluir da lista</button></div>').join(''):'<div class="empty">Nenhum nome cadastrado.</div>')}function removeCatalog(k,i){if(!confirm('Retirar este nome da lista? Os lançamentos antigos serão preservados.'))return;db.catalogs[k].splice(i,1);persist();refreshCatalogSelects();drawCatalogs()}$('catalogAdd').onclick=()=>{let k=$('catalogType').value,v=$('catalogName').value.trim();if(!v)return alert('Digite um nome.');if((db.catalogs[k]||[]).some(x=>x.toLowerCase()===v.toLowerCase()))return alert('Este nome já está cadastrado.');addCatalogValue(k,v);$('catalogName').value='';persist();refreshCatalogSelects();drawCatalogs();alert('Cadastro adicionado!')};$('catalogType').onchange=drawCatalogs;function fmt(n){return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:3})}function fmt3(n){return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3})}function fmtCm(n){return Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function show(id){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='stock')stock();if(id==='exit')exitScreen();if(id==='exitHistory')exitHistory();if(id==='history')history();if(id==='reports')runReport();if(id==='catalogs'){refreshCatalogSelects();drawCatalogs()}}document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
 let num=0;function addLog(){num++;let d=document.createElement('div');d.className='row';d.innerHTML=`<div class="rowtop">Tora <span>${String(db.nextLogNumber+num-1).padStart(4,'0')}</span><button class="btn danger" type="button" onclick="this.closest('.row').remove();renum()">Remover</button></div><div class="grid"><div class="individualSpecies full" style="display:none"><label>Espécie desta tora *</label><select class="logSpecies"><option value="">Selecione a espécie</option></select></div><div><label>Rodo (cm) *</label><input class="rodo" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="Ex.: 200"></div><div><label>Comprimento (cm) *</label><input class="len" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="Ex.: 250"></div><div class="full"><label>Tipo de desconto</label><select class="kind"><option value="nenhum">Sem desconto</option><option value="oco">Oco</option><option value="mancha">Mancha</option></select></div><div class="defects full" style="display:none"><div class="grid"><div><label>Oco 1 (cm)</label><input class="o1" type="number" min="0" step="0.1" value="0"></div><div><label>Oco 2 (cm)</label><input class="o2" type="number" min="0" step="0.1" value="0"></div></div></div></div><div class="calc">Volume bruto: <b class="gross">0,000 m³</b><br>Desconto: <b class="discount">0,000 m³</b><br>Medida livre: <b class="net">0,000 m³</b></div>`;$('logs').append(d);fillSelect(d.querySelector('.logSpecies'),'species','Selecione a espécie');syncSpeciesMode();let kind=d.querySelector('.kind');kind.onchange=()=>{d.querySelector('.defects').style.display=kind.value==='nenhum'?'none':'block';calculate(d)};d.querySelectorAll('input').forEach(i=>{i.oninput=()=>calculate(d);if(i.classList.contains('o1')||i.classList.contains('o2'))i.onblur=()=>{if(i.value.trim()==='')i.value='0';calculate(d)}});calculate(d)}
 function calculate(r){let rodo=+r.querySelector('.rodo').value||0,len=+r.querySelector('.len').value||0,gross=(rodo*rodo*len/16)/1000000,kind=r.querySelector('.kind').value,o1=+r.querySelector('.o1').value||0,o2=+r.querySelector('.o2').value||0,discount=kind==='oco'?o1*o2*len/1000000:kind==='mancha'?o1*o2*len/2000000:0;r.dataset.gross=gross;r.dataset.discount=discount;r.dataset.net=Math.max(0,gross-discount);r.querySelector('.gross').textContent=fmt3(gross)+' m³';r.querySelector('.discount').textContent=fmt(discount)+' m³';r.querySelector('.net').textContent=fmt3(Math.max(0,gross-discount))+' m³'}
 function renum(){[...$('logs').children].forEach((r,i)=>r.querySelector('.rowtop span').textContent=String(db.nextLogNumber+i).padStart(4,'0'));num=$('logs').children.length}$('add').onclick=addLog;function syncSpeciesMode(){let individual=$('speciesMode').value==='individual';$('batchSpeciesWrap').style.display=individual?'none':'block';document.querySelectorAll('.individualSpecies').forEach(el=>el.style.display=individual?'block':'none')}$('speciesMode').onchange=syncSpeciesMode;addLog();refreshCatalogSelects();
-$('save').onclick=()=>{let rows=[...$('logs').querySelectorAll('.row')],supplier=$('supplier').value.trim(),driver=$('driver').value.trim(),date=$('date').value;if(!supplier||!driver||!date||!rows.length)return alert('Preencha data, fornecedor, motorista e pelo menos uma tora.');let speciesMode=$('speciesMode').value,species=speciesMode==='batch'?$('species').value.trim():'',loadId='L'+Date.now().toString().slice(-8),batch=[];for(let i=0;i<rows.length;i++){let r=rows[i],logSpecies=speciesMode==='individual'?r.querySelector('.logSpecies').value.trim():species,rodo=+r.querySelector('.rodo').value,len=+r.querySelector('.len').value,kind=r.querySelector('.kind').value,o1=+r.querySelector('.o1').value||0,o2=+r.querySelector('.o2').value||0;if(speciesMode==='individual'&&!logSpecies)return alert('Informe a espécie da tora '+(i+1)+'.');if(!(Number.isInteger(rodo)&&rodo>=1&&rodo<=999&&Number.isInteger(len)&&len>=1&&len<=999))return alert('Rodo e comprimento da tora '+(i+1)+' devem ser números inteiros de 1 a 999 cm.');if(kind!=='nenhum'&&(!(o1>0&&o2>0)||o1>rodo||o2>rodo))return alert('Confira Oco 1 e Oco 2 da tora '+(i+1)+'.');let gross=(rodo*rodo*len/16)/1000000,discount=kind==='oco'?o1*o2*len/1000000:kind==='mancha'?o1*o2*len/2000000:0;if(discount>gross)return alert('O desconto da tora '+(i+1)+' não pode ser maior que o volume bruto.');batch.push({id:String(db.nextLogNumber++).padStart(4,'0'),loadId,index:i+1,rodo,len,kind,o1,o2,gross,discount,volume:gross-discount,species:logSpecies,status:'Estoque',date})}db.loads.push({id:loadId,supplier,driver,date,species,speciesMode});db.logs.push(...batch);db.events.unshift({date,type:'Entrada',detail:loadId+' — '+batch.length+' tora(s); fornecedor: '+supplier});persist();if(confirm('Lote de entrada '+loadId+' registrado. Deseja gerar o romaneio para imprimir ou salvar em PDF?'))printLoadLot(loadId);if(confirm('Deseja imprimir agora as etiquetas de todas as '+batch.length+' toras deste lote?'))printLoadLabels(loadId);$('logs').innerHTML='';num=0;addLog();['supplier','driver','species'].forEach(x=>$(x).value='');$('speciesMode').value='batch';syncSpeciesMode();$('date').value=new Date().toISOString().slice(0,10);$('exitDate').value=new Date().toISOString().slice(0,10);show('stock');alert('Lote salvo com sucesso!')};
+$('save').onclick=()=>{let rows=[...$('logs').querySelectorAll('.row')],supplier=$('supplier').value.trim(),driver=$('driver').value.trim(),date=$('date').value;if(!supplier||!driver||!date||!rows.length)return alert('Preencha data, fornecedor, motorista e pelo menos uma tora.');let speciesMode=$('speciesMode').value,species=speciesMode==='batch'?$('species').value.trim():'',loadId='L'+Date.now().toString().slice(-8),batch=[];for(let i=0;i<rows.length;i++){let r=rows[i],logSpecies=speciesMode==='individual'?r.querySelector('.logSpecies').value.trim():species,rodo=+r.querySelector('.rodo').value,len=+r.querySelector('.len').value,kind=r.querySelector('.kind').value,o1=+r.querySelector('.o1').value||0,o2=+r.querySelector('.o2').value||0;if(speciesMode==='individual'&&!logSpecies)return alert('Informe a espécie da tora '+(i+1)+'.');if(!(Number.isInteger(rodo)&&rodo>=1&&rodo<=999&&Number.isInteger(len)&&len>=1&&len<=999))return alert('Rodo e comprimento da tora '+(i+1)+' devem ser números inteiros de 1 a 999 cm.');if(kind!=='nenhum'&&(!(o1>0&&o2>0)||o1>rodo||o2>rodo))return alert('Confira Oco 1 e Oco 2 da tora '+(i+1)+'.');let gross=(rodo*rodo*len/16)/1000000,discount=kind==='oco'?o1*o2*len/1000000:kind==='mancha'?o1*o2*len/2000000:0;if(discount>gross)return alert('O desconto da tora '+(i+1)+' não pode ser maior que o volume bruto.');batch.push({id:String(db.nextLogNumber++).padStart(4,'0'),loadId,index:i+1,rodo,len,kind,o1,o2,gross,discount,volume:gross-discount,species:logSpecies,status:'Estoque',date})}db.loads.push({id:loadId,supplier,driver,date,species,speciesMode});db.logs.push(...batch);db.events.unshift({date,type:'Entrada',detail:loadId+' — '+batch.length+' tora(s); fornecedor: '+supplier});const syncPromise=persist();if(remoteReady){const synced=await syncPromise;if(!synced)return}if(confirm('Lote de entrada '+loadId+' registrado e sincronizado. Deseja gerar o romaneio para imprimir ou salvar em PDF?'))printLoadLot(loadId);if(confirm('Deseja imprimir agora as etiquetas de todas as '+batch.length+' toras deste lote?'))printLoadLabels(loadId);$('logs').innerHTML='';num=0;addLog();['supplier','driver','species'].forEach(x=>$(x).value='');$('speciesMode').value='batch';syncSpeciesMode();$('date').value=new Date().toISOString().slice(0,10);$('exitDate').value=new Date().toISOString().slice(0,10);show('stock');alert(remoteReady?'Lote salvo e confirmado na nuvem!':'Lote salvo neste aparelho; aguardando conexão com a nuvem.')};
 function stock(){let q=$('search').value.toLowerCase(),items=db.logs.filter(x=>x.status==='Estoque').filter(x=>{let l=db.loads.find(y=>y.id===x.loadId)||{};return [x.id,x.loadId,l.supplier,l.driver,x.species||l.species].join(' ').toLowerCase().includes(q)});$('stockList').innerHTML='<p class="small">Toras encontradas: <b>'+items.length+'</b> · Volume disponível: <b>'+fmt(items.reduce((s,x)=>s+x.volume,0))+' m³</b></p>'+(items.length?'<table><tr><th>Tora / lote</th><th>Rodo × comp.</th><th>Medida livre</th><th>Ações</th></tr>'+items.map(x=>`<tr><td><b>${esc(x.id)}</b><br><span class="small">${esc(x.loadId)} · ${esc(x.date)} · Espécie: ${esc(x.species||((db.loads.find(y=>y.id===x.loadId)||{}).species)||'Não informada')}</span></td><td>${fmt(x.rodo)} cm × ${fmt(x.len)} cm</td><td>${fmt3(x.volume)} m³</td><td><button class="btn secondary" onclick="label('${x.id}')">Etiqueta</button><br><button class="btn danger" onclick="move('${x.id}','Descarte')">Descartar</button></td></tr>`).join('')+'</table>':'<div class="empty">Nenhuma tora no estoque.</div>')}$('search').oninput=stock;
 let selectedExit=new Set();
 function exitScreen(){selectedExit=new Set();$('exitDate').value=new Date().toISOString().slice(0,10);$('exitDriver').value='';$('exitDestination').value='';$('exitPrice').value='';$('exitSearch').value='';drawExitChoices()}
@@ -158,40 +158,70 @@ async function checkCloudChanges(){
     $('syncStatus').textContent='Atualizado de outro celular';
   }else{$('syncStatus').textContent='Sincronizado'}
 }
+function mergeCloudDb(localData,remoteData){
+  const local=normalizeCloudDb(localData),remote=normalizeCloudDb(remoteData);
+  const merged=JSON.parse(JSON.stringify(remote));
+  const remoteLoads=new Set(merged.loads.map(x=>String(x.id)));
+  local.loads.forEach(x=>{if(!remoteLoads.has(String(x.id)))merged.loads.push(x)});
+  const usedIds=new Set(merged.logs.map(x=>String(x.id)));
+  let next=Math.max(1,Number(merged.nextLogNumber)||1,Number(local.nextLogNumber)||1);
+  merged.logs.forEach(x=>{const m=String(x.id||'').match(/^(\d+)/);if(m)next=Math.max(next,Number(m[1])+1)});
+  local.logs.forEach(x=>{
+    const id=String(x.id);
+    if(!usedIds.has(id)){merged.logs.push(x);usedIds.add(id);return}
+    const same=merged.logs.find(y=>String(y.id)===id);
+    if(same&&String(same.loadId)===String(x.loadId))return;
+    let newId;
+    do{newId=String(next++).padStart(4,'0')}while(usedIds.has(newId));
+    merged.logs.push({...x,id:newId});
+    usedIds.add(newId);
+  });
+  const mergeUnique=(target,source,key)=>{const seen=new Set(target.map(x=>key(x)));source.forEach(x=>{const k=key(x);if(!seen.has(k)){target.push(x);seen.add(k)}})};
+  mergeUnique(merged.exits,local.exits,x=>String(x.id));
+  mergeUnique(merged.events,local.events,x=>JSON.stringify(x));
+  mergeUnique(merged.edits,local.edits,x=>JSON.stringify(x));
+  ['species','drivers','suppliers'].forEach(k=>{
+    merged.catalogs[k]=[...new Set([...(merged.catalogs[k]||[]),...(local.catalogs[k]||[])])];
+  });
+  merged.nextLogNumber=Math.max(next,...merged.logs.map(x=>{const m=String(x.id||'').match(/^(\d+)/);return m?Number(m[1])+1:1}));
+  return normalizeCloudDb(merged);
+}
 async function saveCloudNow(){
-  if(!remoteReady||!sb)return;
+  if(!remoteReady||!sb)return false;
   savingRemote=true;
   $('syncStatus').textContent='Sincronizando...';
-  const snapshot=JSON.parse(JSON.stringify(db));
   try{
-    const {data,error}=await sb.rpc('save_patio_state_v1',{p_expected_version:remoteVersion,p_data:snapshot});
-    if(error)throw error;
-    if(data&&data.ok===true){
-      remoteVersion=Number(data.version);
-      $('syncStatus').textContent='Sincronizado';
-      return;
+    for(let attempt=0;attempt<3;attempt++){
+      const snapshot=JSON.parse(JSON.stringify(db));
+      const {data,error}=await sb.rpc('save_patio_state_v1',{p_expected_version:remoteVersion,p_data:snapshot});
+      if(error)throw error;
+      if(data&&data.ok===true){
+        remoteVersion=Number(data.version)||remoteVersion;
+        $('syncStatus').textContent='Sincronizado';
+        return true;
+      }
+      if(data&&data.ok===false&&data.data){
+        db=mergeCloudDb(snapshot,data.data);
+        remoteVersion=Number(data.version)||remoteVersion;
+        localStorage.setItem(KEY,JSON.stringify(db));
+        render();
+        refreshCloudViews();
+        $('syncStatus').textContent='Conciliando alterações...';
+        continue;
+      }
+      throw new Error('Resposta inesperada do servidor.');
     }
-    if(data&&data.ok===false&&data.data){
-      applyingRemote=true;
-      db=normalizeCloudDb(data.data);
-      remoteVersion=Number(data.version)||remoteVersion;
-      localStorage.setItem(KEY,JSON.stringify(db));
-      render();
-      refreshCloudViews();
-      applyingRemote=false;
-      $('syncStatus').textContent='Atualizado — confira a última operação';
-      alert('Outro celular salvou uma alteração primeiro. Os dados foram atualizados aqui para evitar perda. Confira o estoque e repita sua última operação, se necessário.');
-      return;
-    }
-    throw new Error('Resposta inesperada do servidor.');
+    throw new Error('Houve alterações simultâneas em vários celulares. Tente novamente; os dados locais foram preservados.');
   }catch(err){
     $('syncStatus').textContent='Falha na sincronização';
-    alert('Não foi possível sincronizar com a nuvem. A alteração ficou somente neste aparelho por enquanto. Verifique a internet antes de continuar. Detalhe: '+(err.message||'erro desconhecido'));
+    alert('Não foi possível confirmar a gravação na nuvem. Os dados deste aparelho foram preservados localmente. Não repita o cadastro ainda. Detalhe: '+(err.message||'erro desconhecido'));
+    return false;
   }finally{savingRemote=false}
 }
 function scheduleRemoteSave(){
   pendingSaves++;
-  saveQueue=saveQueue.then(()=>saveCloudNow()).catch(err=>{console.error(err)}).finally(()=>{pendingSaves=Math.max(0,pendingSaves-1)});
+  saveQueue=saveQueue.then(()=>saveCloudNow()).catch(err=>{console.error(err);return false}).finally(()=>{pendingSaves=Math.max(0,pendingSaves-1)});
+  return saveQueue;
 }
 async function handleLogin(event){
   event.preventDefault();
