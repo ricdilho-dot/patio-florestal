@@ -225,6 +225,7 @@ function scheduleRemoteSave(){
 }
 async function handleLogin(event){
   event.preventDefault();
+  if(!sb){authMessage('A conexão ainda não carregou. Atualize a página e tente novamente.');return}
   const button=$('loginButton');
   button.disabled=true;button.textContent='Entrando...';
   authMessage('');
@@ -242,7 +243,6 @@ async function startCloudApp(){
   try{
     if(!window.supabase||!window.supabase.createClient)throw new Error('Não foi possível carregar o serviço de conexão. Confira a internet e atualize a página.');
     sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-    $('loginForm').addEventListener('submit',handleLogin);
     $('logoutButton').addEventListener('click',async()=>{await sb.auth.signOut();showLoggedOut();authMessage('Você saiu do sistema.',false)});
     const {data,error}=await sb.auth.getSession();
     if(error)throw error;
@@ -252,6 +252,8 @@ async function startCloudApp(){
     }else{showLoggedOut()}
   }catch(err){showLoggedOut();authMessage(err.message||'Falha ao iniciar a conexão.')}
 }
+// Intercepta o envio do formulário imediatamente, mesmo se a biblioteca de conexão demorar.
+$('loginForm').addEventListener('submit',handleLogin);
 startCloudApp();
 
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));}</script></body></html>
