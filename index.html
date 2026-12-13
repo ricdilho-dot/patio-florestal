@@ -103,6 +103,7 @@ function normalizeCloudDb(d){
 }
 function refreshCloudViews(){
   refreshCatalogSelects();
+  renum();
   const active=document.querySelector('main section.active');
   if(active)show(active.id);
 }
