@@ -101,6 +101,11 @@ function normalizeCloudDb(d){
   d.exits.forEach(e=>{if(!Array.isArray(e.logSnapshots))e.logSnapshots=(e.logIds||[]).map(id=>d.logs.find(x=>x.id===id)).filter(Boolean).map(x=>({id:x.id,loadId:x.loadId,species:x.species,rodo:x.rodo,len:x.len,volume:x.volume}))});
   return d;
 }
+function refreshCloudViews(){
+  refreshCatalogSelects();
+  const active=document.querySelector('main section.active');
+  if(active)show(active.id);
+}
 function authMessage(message,isError=true){const el=$('loginMessage');if(el){el.textContent=message||'';el.style.color=isError?'#982828':'#24613b'}}
 function showLoggedIn(user){
   $('loginGate').style.display='none';
@@ -127,6 +132,7 @@ async function openCloudSession(user){
   remoteVersion=Number(row.version)||0;
   localStorage.setItem(KEY,JSON.stringify(db));
   render();
+  refreshCloudViews();
   applyingRemote=false;
   remoteReady=true;
   showLoggedIn(user);
@@ -146,6 +152,7 @@ async function checkCloudChanges(){
     remoteVersion=v;
     localStorage.setItem(KEY,JSON.stringify(db));
     render();
+    refreshCloudViews();
     applyingRemote=false;
     $('syncStatus').textContent='Atualizado de outro celular';
   }else{$('syncStatus').textContent='Sincronizado'}
@@ -169,6 +176,7 @@ async function saveCloudNow(){
       remoteVersion=Number(data.version)||remoteVersion;
       localStorage.setItem(KEY,JSON.stringify(db));
       render();
+      refreshCloudViews();
       applyingRemote=false;
       $('syncStatus').textContent='Atualizado — confira a última operação';
       alert('Outro celular salvou uma alteração primeiro. Os dados foram atualizados aqui para evitar perda. Confira o estoque e repita sua última operação, se necessário.');
