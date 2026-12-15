@@ -223,8 +223,24 @@ async function saveCloudNow(){
       const {data,error}=await sb.rpc('save_patio_state_v1',{p_expected_version:remoteVersion,p_data:snapshot});
       if(error)throw error;
       if(data&&data.ok===true){
-        remoteVersion=Number(data.version)||remoteVersion;
-        $('syncStatus').textContent='Gravado na nuvem (versão '+remoteVersion+')';
+        // Confirma a gravação relendo o estado compartilhado. A resposta do RPC,
+        // sozinha, não basta para liberar impressão/baixa como se tudo estivesse salvo.
+        const {data:verified,error:verifyError}=await sb.from('patio_state').select('version,data').eq('id',1).single();
+        if(verifyError)throw new Error('A gravação foi enviada, mas não foi possível confirmar os dados na nuvem: '+verifyError.message);
+        const cloudDb=normalizeCloudDb(verified.data);
+        const missing=snapshot.logs.filter(x=>!cloudDb.logs.some(y=>String(y.id)===String(x.id)&&String(y.loadId)===String(x.loadId)));
+        remoteVersion=Number(verified.version)||Number(data.version)||remoteVersion;
+        if(missing.length){
+          // Se outro celular gravou um estado concorrente, recupera as toras
+          // deste aparelho e tenta salvar novamente com a versão mais recente.
+          db=mergeCloudDb(snapshot,cloudDb);
+          localStorage.setItem(KEY,JSON.stringify(db));
+          render();
+          refreshCloudViews();
+          $('syncStatus').textContent='Recuperando toras e confirmando gravação...';
+          continue;
+        }
+        $('syncStatus').textContent='Gravado e conferido na nuvem (versão '+remoteVersion+')';
         return true;
       }
       if(data&&data.ok===false&&data.data){
