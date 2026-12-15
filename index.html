@@ -153,8 +153,13 @@ async function openCloudSession(user){
   if(!member)throw new Error('Seu usuário ainda não foi autorizado pelo administrador do pátio.');
   const {data:row,error:stateError}=await sb.from('patio_state').select('version,data').eq('id',1).single();
   if(stateError)throw new Error('Não foi possível carregar os dados compartilhados: '+stateError.message);
+  // Antes de carregar a nuvem, incorpora qualquer cadastro que tenha ficado apenas neste aparelho.
+  const localBeforeLogin=normalizeCloudDb(JSON.parse(JSON.stringify(db)));
+  const cloudBeforeLogin=normalizeCloudDb(row.data);
+  const recovered=mergeCloudDb(localBeforeLogin,cloudBeforeLogin);
+  const needsRecovery=JSON.stringify(recovered)!==JSON.stringify(cloudBeforeLogin);
   applyingRemote=true;
-  db=normalizeCloudDb(row.data);
+  db=recovered;
   remoteVersion=Number(row.version)||0;
   localStorage.setItem(KEY,JSON.stringify(db));
   render();
@@ -163,11 +168,12 @@ async function openCloudSession(user){
   remoteReady=true;
   showLoggedIn(user);
   authMessage('',false);
-  $('syncStatus').textContent='Conectado à nuvem (versão '+remoteVersion+')';
+  $('syncStatus').textContent=needsRecovery?'Recuperando dados locais preservados...':'Conectado à nuvem (versão '+remoteVersion+')';
   if(pollHandle)clearInterval(pollHandle);
   pollHandle=setInterval(checkCloudChanges,2000);
   window.addEventListener('focus',()=>checkCloudChanges());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkCloudChanges()});
+  if(needsRecovery)scheduleRemoteSave();
 }
 async function checkCloudChanges(){
   if(!remoteReady||savingRemote||pendingSaves>0)return;
