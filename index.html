@@ -218,43 +218,47 @@ async function saveCloudNow(){
   savingRemote=true;
   $('syncStatus').textContent='Sincronizando...';
   try{
-    for(let attempt=0;attempt<3;attempt++){
+    // A versão no banco funciona como trava otimista compartilhada entre aparelhos.
+    // Em caso de disputa, relê a versão vencedora, incorpora os cadastros locais e tenta novamente.
+    for(let attempt=0;attempt<12;attempt++){
       const snapshot=JSON.parse(JSON.stringify(db));
       const {data,error}=await sb.rpc('save_patio_state_v1',{p_expected_version:remoteVersion,p_data:snapshot});
       if(error)throw error;
       if(data&&data.ok===true){
-        // Confirma a gravação relendo o estado compartilhado. A resposta do RPC,
-        // sozinha, não basta para liberar impressão/baixa como se tudo estivesse salvo.
         const {data:verified,error:verifyError}=await sb.from('patio_state').select('version,data').eq('id',1).single();
         if(verifyError)throw new Error('A gravação foi enviada, mas não foi possível confirmar os dados na nuvem: '+verifyError.message);
         const cloudDb=normalizeCloudDb(verified.data);
         const missing=snapshot.logs.filter(x=>!cloudDb.logs.some(y=>String(y.id)===String(x.id)&&String(y.loadId)===String(x.loadId)));
         remoteVersion=Number(verified.version)||Number(data.version)||remoteVersion;
         if(missing.length){
-          // Se outro celular gravou um estado concorrente, recupera as toras
-          // deste aparelho e tenta salvar novamente com a versão mais recente.
-          db=mergeCloudDb(snapshot,cloudDb);
+          db=mergeCloudDb(db,cloudDb);
           localStorage.setItem(KEY,JSON.stringify(db));
           render();
           refreshCloudViews();
-          $('syncStatus').textContent='Recuperando toras e confirmando gravação...';
-          continue;
+          $('syncStatus').textContent='Conciliando toras dos celulares...';
+        }else{
+          // Incorpora também qualquer cadastro de outro aparelho que entrou logo após a gravação.
+          db=mergeCloudDb(db,cloudDb);
+          localStorage.setItem(KEY,JSON.stringify(db));
+          render();
+          $('syncStatus').textContent='Gravado e conferido na nuvem (versão '+remoteVersion+')';
+          return true;
         }
-        $('syncStatus').textContent='Gravado e conferido na nuvem (versão '+remoteVersion+')';
-        return true;
-      }
-      if(data&&data.ok===false&&data.data){
-        db=mergeCloudDb(snapshot,data.data);
-        remoteVersion=Number(data.version)||remoteVersion;
+      }else{
+        // Não confiar somente no conteúdo devolvido pelo RPC: buscar a versão atual diretamente.
+        const {data:latest,error:latestError}=await sb.from('patio_state').select('version,data').eq('id',1).single();
+        if(latestError)throw new Error('Não foi possível recuperar a versão mais recente da nuvem: '+latestError.message);
+        remoteVersion=Number(latest.version)||remoteVersion;
+        db=mergeCloudDb(db,normalizeCloudDb(latest.data));
         localStorage.setItem(KEY,JSON.stringify(db));
         render();
         refreshCloudViews();
-        $('syncStatus').textContent='Conciliando alterações...';
-        continue;
+        $('syncStatus').textContent='Conciliando alterações simultâneas...';
       }
-      throw new Error('Resposta inesperada do servidor.');
+      // Pequena espera variável evita que os celulares disputem a mesma versão em sequência.
+      await new Promise(resolve=>setTimeout(resolve,120+Math.floor(Math.random()*380)));
     }
-    throw new Error('Houve alterações simultâneas em vários celulares. Tente novamente; os dados locais foram preservados.');
+    throw new Error('Ainda há gravações simultâneas. Os dados locais foram preservados; aguarde alguns segundos antes de tentar sincronizar novamente.');
   }catch(err){
     $('syncStatus').textContent='Falha na sincronização';
     alert('Não foi possível confirmar a gravação na nuvem. Os dados deste aparelho foram preservados localmente. Não repita o cadastro ainda. Detalhe: '+(err.message||'erro desconhecido'));
