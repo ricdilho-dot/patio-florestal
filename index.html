@@ -328,6 +328,39 @@ $('loginForm').addEventListener('submit',handleLogin);
 startCloudApp();
 
 
+
+/* PF_RESET_ALL_DATA */
+(function(){
+  const backup=document.querySelector('#backup .card .actions');
+  if(!backup)return;
+  const b=document.createElement('button');
+  b.type='button';b.className='btn danger';b.id='resetAllData';b.textContent='Zerar completamente o pátio';
+  backup.appendChild(b);
+  b.addEventListener('click',async()=>{
+    if(!confirm('ATENÇÃO: apagar TODAS as toras, entradas, saídas, romaneios, histórico, simulações e cadastros? A numeração voltará para 0001. Esta ação não pode ser desfeita.'))return;
+    if(!confirm('Confirma definitivamente o apagamento também dos dados compartilhados na nuvem?'))return;
+    if(typeof remoteReady!=='undefined'&&!remoteReady)return alert('Entre no sistema com sua conta antes de zerar, para apagar também os dados da nuvem.');
+    if(typeof savingRemote!=='undefined'&&savingRemote)return alert('Aguarde a sincronização atual terminar e tente novamente.');
+    db={loads:[],logs:[],exits:[],events:[],edits:[],catalogs:{species:[],drivers:[],suppliers:[]},speciesPrices:{},supplierDetails:{},simulations:[],nextLogNumber:1};
+    selectedExit=new Set();
+    localStorage.setItem(KEY,JSON.stringify(db));
+    render();
+    refreshCloudViews();
+    if(typeof remoteReady!=='undefined'&&remoteReady){
+      const ok=await saveCloudNow();
+      if(!ok){alert('Os dados foram zerados neste aparelho, mas não foi possível confirmar a limpeza na nuvem. Não faça novos cadastros até sincronizar.');return;}
+      const {data:row,error}=await sb.from('patio_state').select('version,data').eq('id',1).single();
+      if(error||!row||((row.data.logs||[]).length+(row.data.loads||[]).length+(row.data.exits||[]).length+(row.data.events||[]).length)>0){alert('A limpeza local foi feita, mas a conferência da nuvem não confirmou o pátio vazio.');return;}
+      remoteVersion=Number(row.version)||remoteVersion;
+    }
+    localDirty=false;
+    refreshCatalogSelects();
+    drawCatalogs();
+    if(typeof drawSimulations==='function')drawSimulations();
+    alert('Pátio completamente zerado. Todos os cadastros e históricos foram apagados. A próxima tora será a 0001.');
+  });
+})();
+
 /* PF_FINANCE_SIMULATION_PATCH */
 (function(){
   db.speciesPrices=db.speciesPrices&&typeof db.speciesPrices==='object'?db.speciesPrices:{};
