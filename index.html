@@ -17,7 +17,7 @@
   <div class="card">
     <h2>Acesso ao Pátio Florestal</h2>
     <p class="small">Entre com seu e-mail e senha para acessar o estoque compartilhado.</p>
-    <form id="loginForm">
+    <form id="loginForm" onsubmit="handleLogin(event); return false;">
       <label for="loginEmail">E-mail</label>
       <input id="loginEmail" type="email" autocomplete="username" required placeholder="seu@email.com">
       <label for="loginPassword">Senha</label>
@@ -324,7 +324,7 @@ async function startCloudApp(){
   }catch(err){showLoggedOut();authMessage(err.message||'Falha ao iniciar a conexão.')}
 }
 // Intercepta o envio do formulário imediatamente, mesmo se a biblioteca de conexão demorar.
-$('loginForm').addEventListener('submit',handleLogin);
+// O envio é interceptado diretamente no formulário para impedir recarga da página.
 startCloudApp();
 
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));}</script></body></html>
