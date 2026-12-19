@@ -339,28 +339,52 @@ startCloudApp();
   b.addEventListener('click',async()=>{
     if(!confirm('ATENÇÃO: apagar TODAS as toras, entradas, saídas, romaneios, histórico, simulações e cadastros? A numeração voltará para 0001. Esta ação não pode ser desfeita.'))return;
     if(!confirm('Confirma definitivamente o apagamento também dos dados compartilhados na nuvem?'))return;
-    if(typeof remoteReady!=='undefined'&&!remoteReady)return alert('Entre no sistema com sua conta antes de zerar, para apagar também os dados da nuvem.');
-    if(typeof savingRemote!=='undefined'&&savingRemote)return alert('Aguarde a sincronização atual terminar e tente novamente.');
-    db={loads:[],logs:[],exits:[],events:[],edits:[],catalogs:{species:[],drivers:[],suppliers:[]},speciesPrices:{},supplierDetails:{},simulations:[],nextLogNumber:1};
-    selectedExit=new Set();
-    localStorage.setItem(KEY,JSON.stringify(db));
-    render();
-    refreshCloudViews();
-    if(typeof remoteReady!=='undefined'&&remoteReady){
-      const ok=await saveCloudNow();
-      if(!ok){alert('Os dados foram zerados neste aparelho, mas não foi possível confirmar a limpeza na nuvem. Não faça novos cadastros até sincronizar.');return;}
-      const {data:row,error}=await sb.from('patio_state').select('version,data').eq('id',1).single();
-      if(error||!row||((row.data.logs||[]).length+(row.data.loads||[]).length+(row.data.exits||[]).length+(row.data.events||[]).length)>0){alert('A limpeza local foi feita, mas a conferência da nuvem não confirmou o pátio vazio.');return;}
-      remoteVersion=Number(row.version)||remoteVersion;
-    }
-    localDirty=false;
-    refreshCatalogSelects();
-    drawCatalogs();
-    if(typeof drawSimulations==='function')drawSimulations();
-    alert('Pátio completamente zerado. Todos os cadastros e históricos foram apagados. A próxima tora será a 0001.');
+    if(!remoteReady||!sb)return alert('Entre no sistema com sua conta antes de zerar, para apagar também os dados da nuvem.');
+    if(savingRemote||pendingSaves>0)return alert('Há uma sincronização em andamento. Aguarde terminar e tente novamente.');
+    b.disabled=true;b.textContent='Zerando...';
+    const empty={loads:[],logs:[],exits:[],events:[],edits:[],catalogs:{species:[],drivers:[],suppliers:[]},speciesPrices:{},supplierDetails:{},simulations:[],nextLogNumber:1};
+    try{
+      await saveQueue;
+      // A limpeza é uma substituição explícita: nunca mesclar os registros antigos de volta.
+      for(let attempt=0;attempt<10;attempt++){
+        const {data,error}=await sb.rpc('save_patio_state_v1',{p_expected_version:remoteVersion,p_data:empty});
+        if(error)throw error;
+        if(data&&data.ok===true){
+          const {data:row,error:readError}=await sb.from('patio_state').select('version,data').eq('id',1).single();
+          if(readError)throw new Error('A limpeza foi enviada, mas a conferência falhou: '+readError.message);
+          const d=row&&row.data||{};
+          const count=['logs','loads','exits','events','edits'].reduce((n,k)=>n+((d[k]||[]).length),0);
+          const catalogs=d.catalogs||{};
+          const catalogCount=['species','drivers','suppliers'].reduce((n,k)=>n+((catalogs[k]||[]).length),0);
+          if(count!==0||catalogCount!==0||(d.simulations||[]).length!==0)throw new Error('A nuvem ainda contém registros. A limpeza não foi confirmada.');
+          remoteVersion=Number(row.version)||remoteVersion;
+          db=normalizeCloudDb(JSON.parse(JSON.stringify(d)));
+          db.speciesPrices={};db.supplierDetails={};db.simulations=[];
+          db.nextLogNumber=1;
+          selectedExit=new Set();
+          localStorage.setItem(KEY,JSON.stringify(db));
+          localDirty=false;localRevision++;
+          render();refreshCloudViews();refreshCatalogSelects();drawCatalogs();
+          if(typeof drawSimulations==='function')drawSimulations();
+          $('syncStatus').textContent='Pátio vazio e conferido na nuvem (versão '+remoteVersion+')';
+          alert('Pátio completamente zerado e conferido na nuvem. A próxima tora será 0001.');
+          return;
+        }
+        // Conflito de versão: buscar a versão atual e reenviar o MESMO estado vazio.
+        const {data:latest,error:latestError}=await sb.from('patio_state').select('version').eq('id',1).single();
+        if(latestError)throw new Error('Não foi possível atualizar a versão da nuvem: '+latestError.message);
+        remoteVersion=Number(latest.version)||remoteVersion;
+      }
+      throw new Error('A nuvem continuou recusando a limpeza por conflito de versão. Nenhum cadastro novo deve ser feito ainda.');
+    }catch(err){
+      // Mantém o aparelho vazio, mas informa claramente que a nuvem pode ainda ter os dados antigos.
+      db=empty;selectedExit=new Set();localStorage.setItem(KEY,JSON.stringify(db));render();
+      $('syncStatus').textContent='Limpeza local feita; nuvem ainda não confirmada';
+      alert('O aparelho foi limpo, mas a nuvem ainda não confirmou. Não faça novos cadastros nem sincronize manualmente. Detalhe: '+(err.message||'erro desconhecido'));
+    }finally{b.disabled=false;b.textContent='Zerar completamente o pátio'}
   });
 })();
-
+ 
 /* PF_FINANCE_SIMULATION_PATCH */
 (function(){
   db.speciesPrices=db.speciesPrices&&typeof db.speciesPrices==='object'?db.speciesPrices:{};
