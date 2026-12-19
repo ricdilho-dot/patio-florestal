@@ -312,7 +312,7 @@ async function startOfficialReset(){
   if(currentUserRole!=='admin')return alert('Somente o administrador pode preparar o início oficial.');
   if(!remoteReady||!sb)return alert('Conecte-se à nuvem antes de continuar.');
   if(pendingSaves>0||savingRemote)return alert('Aguarde a sincronização terminar antes da limpeza.');
-  const phrase=prompt('Esta ação apagará TODOS os registros operacionais de teste em todos os celulares.\\n\\nSerão preservados: espécies, preços, fornecedores, dados bancários e motoristas.\\n\\nPara confirmar, digite exatamente: INICIAR DO ZERO');
+  const phrase=prompt('Esta ação apagará TODOS os registros operacionais de teste em todos os celulares.\n\nSerão preservados: espécies, preços, fornecedores, dados bancários e motoristas.\n\nPara confirmar, digite exatamente: INICIAR DO ZERO');
   if(phrase!=='INICIAR DO ZERO')return alert('Limpeza cancelada. Nenhum dado foi apagado.');
   db.datasetGeneration=(Number(db.datasetGeneration)||0)+1;
   db.loads=[];db.logs=[];db.events=[];db.exits=[];db.edits=[];db.nextLogNumber=1;
