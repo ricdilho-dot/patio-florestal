@@ -327,4 +327,100 @@ async function startCloudApp(){
 $('loginForm').addEventListener('submit',handleLogin);
 startCloudApp();
 
+
+/* PF_FINANCE_SIMULATION_PATCH */
+(function(){
+  db.speciesPrices=db.speciesPrices&&typeof db.speciesPrices==='object'?db.speciesPrices:{};
+  db.supplierDetails=db.supplierDetails&&typeof db.supplierDetails==='object'?db.supplierDetails:{};
+  db.simulations=Array.isArray(db.simulations)?db.simulations:[];
+  function money(n){return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+  function speciesPrice(name){return Math.max(0,Number(db.speciesPrices[String(name||'').trim()])||0);}
+  function supplierDetailsUI(){
+    const card=document.querySelector('#catalogs .card');
+    if(!card||document.getElementById('supplierBankFields'))return;
+    const wrap=document.createElement('div');wrap.id='supplierBankFields';wrap.className='card';wrap.style.marginTop='12px';
+    wrap.innerHTML='<h3>Dados bancários do fornecedor (opcionais)</h3><div class="grid"><div><label>Banco</label><input id="supBank" placeholder="Nome do banco"></div><div><label>Agência</label><input id="supAgency" placeholder="Agência"></div><div><label>Conta</label><input id="supAccount" placeholder="Conta e dígito"></div><div class="full"><label>Chave Pix</label><input id="supPix" placeholder="Chave Pix"></div></div><p class="small">Selecione um fornecedor no cadastro para consultar ou alterar os dados bancários.</p><div class="actions"><button class="btn secondary" id="saveSupplierDetails" type="button">Salvar dados bancários</button></div>';
+    card.appendChild(wrap);
+    const name=$('catalogName');
+    const select=$('catalogType');
+    function loadSupplier(){const n=name.value.trim();const d=db.supplierDetails[n]||{};$('supBank').value=d.bank||'';$('supAgency').value=d.agency||'';$('supAccount').value=d.account||'';$('supPix').value=d.pix||''}
+    name.addEventListener('input',loadSupplier);
+    select.addEventListener('change',()=>{wrap.style.display=select.value==='suppliers'?'block':'none';loadSupplier()});
+    $('saveSupplierDetails').onclick=()=>{if(select.value!=='suppliers')return alert('Escolha Fornecedores no tipo de cadastro.');const n=name.value.trim();if(!n)return alert('Digite ou selecione o nome do fornecedor.');db.supplierDetails[n]={bank:$('supBank').value.trim(),agency:$('supAgency').value.trim(),account:$('supAccount').value.trim(),pix:$('supPix').value.trim()};persist();alert('Dados bancários opcionais salvos.');};
+    wrap.style.display=select.value==='suppliers'?'block':'none';
+  }
+  const oldShow=show;
+  show=function(id){oldShow(id);if(id==='catalogs')supplierDetailsUI();};
+  supplierDetailsUI();
+  const oldCatalogAdd=$('catalogAdd').onclick;
+  $('catalogAdd').onclick=()=>{
+    const k=$('catalogType').value,v=$('catalogName').value.trim();
+    if(!v)return alert('Digite um nome.');
+    if((db.catalogs[k]||[]).some(x=>x.toLowerCase()===v.toLowerCase()))return alert('Este nome já está cadastrado.');
+    addCatalogValue(k,v);
+    if(k==='species'){const p=Number(prompt('Preço desta essência por m³ (R$). Deixe 0 se ainda não quiser informar:',String(speciesPrice(v)).replace('.',','))||0);if(Number.isFinite(p)&&p>=0)db.speciesPrices[v]=p;}
+    $('catalogName').value='';persist();refreshCatalogSelects();drawCatalogs();supplierDetailsUI();
+    if(k==='species')drawCatalogs();
+    alert('Cadastro adicionado!');
+  };
+  const oldDrawCatalogs=drawCatalogs;
+  drawCatalogs=function(){
+    oldDrawCatalogs();
+    const k=$('catalogType').value;
+    if(k==='species'){
+      const list=$('catalogList');
+      [...list.querySelectorAll('.row')].forEach((row,i)=>{
+        const name=(db.catalogs.species||[])[i];if(!name)return;
+        const price=speciesPrice(name);
+        row.insertAdjacentHTML('beforeend','<div style="margin-top:8px"><label>Preço por m³ (R$)</label><input class="speciesPriceEdit" data-species="'+esc(name)+'" type="number" min="0" step="0.01" value="'+price+'"><button class="btn secondary saveSpeciesPrice" type="button" style="margin-top:6px">Salvar preço</button></div>');
+      });
+      list.querySelectorAll('.saveSpeciesPrice').forEach(b=>b.onclick=()=>{const row=b.closest('.row'),input=row.querySelector('.speciesPriceEdit'),name=input.dataset.species,p=Number(input.value);if(!Number.isFinite(p)||p<0)return alert('Informe um preço válido.');db.speciesPrices[name]=p;persist();alert('Preço da essência atualizado. O preço novo vale para os próximos cadastros; toras antigas preservam o preço gravado.');});
+    }
+    supplierDetailsUI();
+  };
+  // Mostra preço e valor calculado em cada tora durante a entrada.
+  function updateEntrySummary(){
+    const rows=[...$('logs').querySelectorAll('.row')];let gross=0,discount=0,net=0,value=0,count=0;
+    rows.forEach(r=>{const sp=$('speciesMode').value==='individual'?r.querySelector('.logSpecies')?.value:$('species').value;const v=Number(r.dataset.net)||0,p=speciesPrice(sp);gross+=Number(r.dataset.gross)||0;discount+=Number(r.dataset.discount)||0;net+=v;value+=v*p;if((Number(r.querySelector('.rodo')?.value)||0)>0&&(Number(r.querySelector('.len')?.value)||0)>0)count++;});
+    let box=$('entryLiveSummary');if(!box){box=document.createElement('div');box.id='entryLiveSummary';box.className='calc';$('logs').after(box);}
+    box.innerHTML='<b>Conferência do lote de entrada</b><br>Toras preenchidas: <b>'+count+'</b><br>Volume bruto: <b>'+fmt3(gross)+' m³</b><br>Descontos: <b>'+fmt3(discount)+' m³</b><br>Volume líquido: <b>'+fmt3(net)+' m³</b><br>Valor estimado: <b>'+money(value)+'</b><div class="small">O valor usa o preço cadastrado para cada essência e o volume líquido.</div>';
+  }
+  const oldCalculate=calculate;
+  calculate=function(r){oldCalculate(r);updateEntrySummary();};
+  $('species').addEventListener('change',updateEntrySummary);
+  $('speciesMode').addEventListener('change',updateEntrySummary);
+  $('logs').addEventListener('change',updateEntrySummary);
+  $('logs').addEventListener('input',updateEntrySummary);
+  // Snapshot do preço no momento em que cada tora é cadastrada.
+  const oldSave=$('save').onclick;
+  $('save').onclick=async function(){
+    await oldSave.call(this);
+    updateEntrySummary();
+  };
+  // Prévia de saída: guardar seleção sem baixar estoque; depois carregar a simulação para confirmar.
+  const exitCard=$('saveExit').closest('.card');
+  const simArea=document.createElement('div');simArea.className='card';simArea.id='exitSimulationArea';simArea.innerHTML='<h3>Simulação de saída</h3><label>Nome da simulação (opcional)</label><input id="simulationName" placeholder="Ex.: Carga para cliente"><div class="actions"><button class="btn secondary" id="saveSimulation" type="button">Salvar simulação</button></div><div id="savedSimulations"></div><p class="small">Salvar uma simulação não altera o estoque. Para efetivar, carregue a simulação e use Confirmar saída.</p>';
+  exitCard.appendChild(simArea);
+  function drawSimulations(){
+    const el=$('savedSimulations');if(!el)return;
+    el.innerHTML=db.simulations.length?db.simulations.slice().reverse().map(s=>'<div class="row"><b>'+esc(s.name||s.id)+'</b><br><span class="small">'+s.logIds.length+' tora(s) · '+fmt3(s.volume)+' m³ · '+money(s.estimatedValue||0)+'</span><div class="actions"><button class="btn secondary loadSimulation" data-id="'+esc(s.id)+'" type="button">Carregar para retirada</button><button class="btn danger deleteSimulation" data-id="'+esc(s.id)+'" type="button">Excluir</button></div></div>').join(''):'<div class="empty">Nenhuma simulação salva.</div>';
+    el.querySelectorAll('.loadSimulation').forEach(b=>b.onclick=()=>{const s=db.simulations.find(x=>x.id===b.dataset.id);if(!s)return;const unavailable=s.logIds.filter(id=>!db.logs.some(x=>String(x.id)===String(id)&&x.status==='Estoque'));if(unavailable.length)return alert('Algumas toras não estão mais disponíveis: '+unavailable.join(', '));selectedExit=new Set(s.logIds);$('exitDate').value=s.date||$('exitDate').value;$('exitDriver').value=s.driver||'';$('exitDestination').value=s.destination||'';$('exitPrice').value=s.pricePerM3||'';drawExitChoices();alert('Simulação carregada. Confira os dados e pressione Confirmar saída para efetivar.');});
+    el.querySelectorAll('.deleteSimulation').forEach(b=>b.onclick=()=>{if(!confirm('Excluir esta simulação? O estoque não será alterado.'))return;db.simulations=db.simulations.filter(x=>x.id!==b.dataset.id);persist();drawSimulations();});
+  }
+  $('saveSimulation').onclick=()=>{const chosen=db.logs.filter(x=>selectedExit.has(x.id)&&x.status==='Estoque');if(!chosen.length)return alert('Selecione pelo menos uma tora disponível.');const total=chosen.reduce((a,x)=>a+(+x.volume||0),0);const price=Number($('exitPrice').value)||0;const sim={id:'SIM'+Date.now(),name:$('simulationName').value.trim()||'Simulação '+(db.simulations.length+1),date:$('exitDate').value,driver:$('exitDriver').value,destination:$('exitDestination').value,pricePerM3:price,logIds:chosen.map(x=>x.id),volume:total,estimatedValue:total*price,createdAt:new Date().toLocaleString('pt-BR')};db.simulations.push(sim);persist();drawSimulations();alert('Simulação salva. Nenhuma tora foi retirada do estoque.');};
+  const oldExitScreen=exitScreen;
+  exitScreen=function(){oldExitScreen();drawSimulations();};
+  // Confirmação revalida a disponibilidade imediatamente antes de efetivar.
+  const oldSaveExit=$('saveExit').onclick;
+  $('saveExit').onclick=function(){const ids=[...selectedExit];const missing=ids.filter(id=>!db.logs.some(x=>String(x.id)===String(id)&&x.status==='Estoque'));if(missing.length)return alert('Retirada cancelada: estas toras não estão mais disponíveis: '+missing.join(', '));oldSaveExit.call(this);};
+  const oldPrintLoadLot=printLoadLot;
+  printLoadLot=function(id){
+    const l=db.loads.find(z=>z.id===id);if(!l)return;
+    const rows=db.logs.filter(x=>x.loadId===id),gross=rows.reduce((a,x)=>a+(+x.gross||0),0),discount=rows.reduce((a,x)=>a+(+x.discount||0),0),net=rows.reduce((a,x)=>a+(+x.volume||0),0);
+    const priced=rows.reduce((a,x)=>a+(+x.value||0),0);
+    $('printArea').innerHTML='<div class="romaneio"><h1>PÁTIO FLORESTAL</h1><div class="sub">ROMANEIO DE ENTRADA DE MADEIRA</div><div class="meta"><div><b>Lote:</b> '+esc(l.id)+'</div><div><b>Data:</b> '+esc(l.date)+'</div><div><b>Fornecedor:</b> '+esc(l.supplier)+'</div><div><b>Motorista:</b> '+esc(l.driver)+'</div></div><table><tr><th>Nº tora</th><th>Essência</th><th>Rodo</th><th>Comp.</th><th>Bruto m³</th><th>Desconto m³</th><th>Líquido m³</th><th>Preço/m³</th><th>Valor</th></tr>'+rows.map(x=>'<tr><td>'+esc(x.id)+'</td><td>'+esc(x.species||l.species||'Não informada')+'</td><td>'+fmtCm(x.rodo)+'</td><td>'+fmtCm(x.len)+'</td><td>'+fmt3(x.gross)+'</td><td>'+fmt3(x.discount)+'</td><td>'+fmt3(x.volume)+'</td><td>'+money(x.unitPrice||0)+'</td><td>'+money(x.value||0)+'</td></tr>').join('')+'</table><div class="total">Toras: '+rows.length+' · Bruto: '+fmt3(gross)+' m³ · Descontos: '+fmt3(discount)+' m³ · Líquido: '+fmt3(net)+' m³<br>Valor total: '+money(priced)+'</div><div class="sign"><div>Responsável pelo pátio</div><div>Fornecedor / motorista</div></div><div class="foot">Documento gerado pelo sistema Pátio Florestal · '+new Date().toLocaleString('pt-BR')+'</div></div>';window.print();
+  };
+  drawSimulations();updateEntrySummary();
+})();
+
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));}</script></body></html>
