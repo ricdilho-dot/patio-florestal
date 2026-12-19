@@ -1,4 +1,4 @@
-const CACHE_NAME = "patio-florestal-v260";
+const CACHE_NAME = "patio-florestal-v261";
 
 const FILES_TO_CACHE = [
   "./",
