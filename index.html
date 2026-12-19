@@ -221,6 +221,22 @@ function mergeCloudDb(localData,remoteData){
   });
   const mergeUnique=(target,source,key)=>{const seen=new Set(target.map(x=>key(x)));source.forEach(x=>{const k=key(x);if(!seen.has(k)){target.push(x);seen.add(k)}})};
   mergeUnique(merged.exits,local.exits,x=>String(x.id));
+  // O histórico de saída é a referência definitiva: uma tora embarcada não pode voltar ao estoque na conciliação.
+  merged.exits.forEach(exit=>{
+    const snapshots=Array.isArray(exit.logSnapshots)?exit.logSnapshots:[];
+    const ids=Array.isArray(exit.logIds)?exit.logIds:[];
+    const refs=snapshots.length?snapshots:ids.map(id=>({id}));
+    refs.forEach(ref=>{
+      const log=merged.logs.find(item=>String(item.id)===String(ref.id)&&(!ref.loadId||String(item.loadId)===String(ref.loadId)));
+      if(!log)return;
+      log.status='Saída';
+      log.exitLotId=exit.id||log.exitLotId;
+      if(exit.driver)log.who=exit.driver;
+      if(exit.destination)log.destination=exit.destination;
+      if(exit.createdAt)log.movedAt=exit.createdAt;
+      if(exit.date)log.exitDate=exit.date;
+    });
+  });
   mergeUnique(merged.events,local.events,x=>JSON.stringify(x));
   mergeUnique(merged.edits,local.edits,x=>JSON.stringify(x));
   ['species','drivers','suppliers'].forEach(k=>{
