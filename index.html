@@ -458,9 +458,17 @@ startCloudApp();
       [...list.querySelectorAll('.row')].forEach((row,i)=>{
         const name=(db.catalogs.species||[])[i];if(!name)return;
         const price=speciesPrice(name);
-        row.insertAdjacentHTML('beforeend','<div style="margin-top:8px"><label>Preço por m³ (R$)</label><input class="speciesPriceEdit" data-species="'+esc(name)+'" type="number" min="0" step="0.01" value="'+price+'"><button class="btn secondary saveSpeciesPrice" type="button" style="margin-top:6px">Salvar preço</button></div>');
+        row.insertAdjacentHTML('beforeend','<div style="margin-top:8px"><label>Preço por m³ (R$)</label><input class="speciesPriceEdit" data-species="'+esc(name)+'" type="text" inputmode="decimal" placeholder="Ex.: 125,50" value="'+String(price).replace('.',',')+'"><button class="btn secondary saveSpeciesPrice" type="button" style="margin-top:6px">Salvar preço</button></div>');
       });
-      list.querySelectorAll('.saveSpeciesPrice').forEach(b=>b.onclick=()=>{const row=b.closest('.row'),input=row.querySelector('.speciesPriceEdit'),name=input.dataset.species,p=Number(input.value);if(!Number.isFinite(p)||p<0)return alert('Informe um preço válido.');db.speciesPrices[name]=p;persist();alert('Preço da essência atualizado. O preço novo vale para os próximos cadastros; toras antigas preservam o preço gravado.');});
+      list.querySelectorAll('.saveSpeciesPrice').forEach(b=>b.onclick=()=>{
+        const row=b.closest('.row'),input=row.querySelector('.speciesPriceEdit'),name=input.dataset.species;
+        let raw=input.value.trim().replace(/\\s/g,'');
+        if(raw.includes(','))raw=raw.replace(/\\./g,'').replace(',','.');
+        const p=Number(raw);
+        if(!raw||!Number.isFinite(p)||p<0)return alert('Informe um preço válido, por exemplo 125,50.');
+        db.speciesPrices[name]=p;persist();updateEntrySummary();
+        alert('Preço da essência salvo! O cálculo da carga foi atualizado. O preço novo vale para as próximas toras; as antigas preservam o preço gravado.');
+      });
     }
     supplierDetailsUI();
   };
