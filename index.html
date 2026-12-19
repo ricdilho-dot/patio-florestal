@@ -443,8 +443,18 @@ startCloudApp();
     const k=$('catalogType').value,v=$('catalogName').value.trim();
     if(!v)return alert('Digite um nome.');
     if((db.catalogs[k]||[]).some(x=>x.toLowerCase()===v.toLowerCase()))return alert('Este nome já está cadastrado.');
+    let p=0;
+    if(k==='species'){
+      const raw=prompt('Preço desta essência por m³ (R$). Deixe em branco se quiser informar depois:',String(speciesPrice(v)).replace('.',','));
+      if(raw!==null&&raw.trim()!==''){
+        let normalized=raw.trim().replace(/\\s/g,'');
+        if(normalized.includes(','))normalized=normalized.replace(/\\./g,'').replace(',','.');
+        p=Number(normalized);
+        if(!Number.isFinite(p)||p<0)return alert('Preço inválido. Informe um valor como 125,50 ou 1.250,50.');
+      }
+    }
     addCatalogValue(k,v);
-    if(k==='species'){const p=Number(prompt('Preço desta essência por m³ (R$). Deixe 0 se ainda não quiser informar:',String(speciesPrice(v)).replace('.',','))||0);if(Number.isFinite(p)&&p>=0)db.speciesPrices[v]=p;}
+    if(k==='species')db.speciesPrices[v]=p;
     $('catalogName').value='';persist();refreshCatalogSelects();drawCatalogs();supplierDetailsUI();
     if(k==='species')drawCatalogs();
     alert('Cadastro adicionado!');
