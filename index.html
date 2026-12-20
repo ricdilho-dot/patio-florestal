@@ -138,6 +138,7 @@ function normalizeCloudDb(d){
   ['species','drivers','suppliers'].forEach(k=>d.catalogs[k]=Array.isArray(d.catalogs[k])?d.catalogs[k]:[]);
   d.nextLogNumber=Math.max(1,Number(d.nextLogNumber)||1,...d.logs.map(x=>{const m=String(x.id||'').match(/^(\d+)/);return m?Number(m[1])+1:1;}));
   d.exits.forEach(e=>{if(!Array.isArray(e.logSnapshots))e.logSnapshots=(e.logIds||[]).map(id=>d.logs.find(x=>x.id===id)).filter(Boolean).map(x=>({id:x.id,loadId:x.loadId,species:x.species,rodo:x.rodo,len:x.len,volume:x.volume}))});
+  d.loads.forEach(l=>{if(l.freightLocked!==true){const rows=d.logs.filter(x=>x.loadId===l.id),basis=l.freightBasis==='gross'?'gross':'net',volume=rows.reduce((s,x)=>s+(Number(basis==='gross'?x.gross:Math.max(0,(Number(x.gross)||0)-(Number(x.discount)||0)))||0),0),rate=Math.max(0,Number(l.freightRate)||0);l.freightBasis=basis;l.freightRate=rate;l.freightVolume=volume;l.freightAmount=Math.round((volume*rate+Number.EPSILON)*100)/100;l.freightLocked=true}});
   return d;
 }
 function refreshCloudViews(){
