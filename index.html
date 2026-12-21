@@ -22,7 +22,7 @@
       <input id="loginEmail" type="email" autocomplete="username" required placeholder="seu@email.com">
       <label for="loginPassword">Senha</label>
       <input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Sua senha">
-      <button class="btn" id="loginButton" type="submit">Entrar</button> <button class="btn secondary" type="button" id="signupButton" onclick="handleSignup()">Criar minha conta</button>
+      <button class="btn" id="loginButton" type="submit">Entrar</button> <button class="btn secondary" type="button" id="signupButton" onclick="handleSignup()">Criar minha conta</button> <button class="btn secondary" type="button" id="resetPasswordButton" onclick="handlePasswordReset()">Esqueci minha senha</button>
     </form>
     <p id="loginMessage"></p>
     <div id="createPatioPanel" style="display:none;margin-top:16px"><h3>Crie seu pátio</h3><label>Nome do seu pátio</label><input id="partnerPatioName" maxlength="120" placeholder="Ex.: Pátio do João"><button class="btn" type="button" id="createPatioButton" onclick="createPartnerPatio()">Criar pátio e entrar</button></div><p class="small">Na primeira entrada, você poderá criar seu pátio. Seus dados ficarão separados dos demais parceiros.</p>
@@ -367,12 +367,24 @@ async function handleSignup(){
   if(!email||password.length<6){authMessage('Informe seu e-mail e uma senha com pelo menos 6 caracteres.');return}
   const button=$('signupButton');button.disabled=true;button.textContent='Criando conta...';
   try{
-    const {data,error}=await sb.auth.signUp({email,password});
+    const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:'https://raw.githack.com/ricdilho-dot/patio-florestal/parceiros-teste/index.html'}});
     if(error)throw error;
     if(data.session&&data.user){await openCloudSession(data.user)}
     else{authMessage('Cadastro iniciado. Confira seu e-mail para confirmar a conta e depois entre com sua senha.',false)}
   }catch(err){authMessage(err.message||'Não foi possível criar a conta.')}
   finally{button.disabled=false;button.textContent='Criar minha conta'}
+}
+async function handlePasswordReset(){
+  if(!sb){authMessage('A conexão ainda não carregou. Atualize a página.');return}
+  const email=$('loginEmail').value.trim();
+  if(!email)return authMessage('Digite seu e-mail no campo acima e toque novamente em “Esqueci minha senha”.');
+  const button=$('resetPasswordButton');button.disabled=true;button.textContent='Enviando...';
+  try{
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://raw.githack.com/ricdilho-dot/patio-florestal/parceiros-teste/index.html'});
+    if(error)throw error;
+    authMessage('Se o e-mail estiver cadastrado, enviaremos um link para redefinir a senha. Confira também spam e lixo eletrônico.',false);
+  }catch(err){authMessage(err.message||'Não foi possível enviar o link de redefinição.')}
+  finally{button.disabled=false;button.textContent='Esqueci minha senha'}
 }
 async function createPartnerPatio(){
   if(!sb||!pendingPartnerUser){authMessage('Entre ou crie sua conta primeiro.');return}
@@ -408,6 +420,19 @@ async function startCloudApp(){
     if(!window.supabase||!window.supabase.createClient)throw new Error('Não foi possível carregar o serviço de conexão. Confira a internet e atualize a página.');
     sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
     $('logoutButton').addEventListener('click',async()=>{await sb.auth.signOut();showLoggedOut();authMessage('Você saiu do sistema.',false)});
+    sb.auth.onAuthStateChange(async(event,session)=>{
+      if(event==='PASSWORD_RECOVERY'&&session){
+        const next=prompt('Digite sua nova senha (mínimo de 6 caracteres):');
+        if(next===null)return;
+        if(next.length<6){authMessage('A senha precisa ter pelo menos 6 caracteres. Abra novamente o link do e-mail para tentar de novo.');return}
+        const confirmPassword=prompt('Digite novamente a nova senha:');
+        if(confirmPassword!==next){authMessage('As senhas não conferem. Abra novamente o link do e-mail para tentar de novo.');return}
+        const {error}=await sb.auth.updateUser({password:next});
+        if(error){authMessage(error.message||'Não foi possível atualizar a senha.');return}
+        authMessage('Senha redefinida com sucesso. Entrando no aplicativo...',false);
+        try{await openCloudSession(session.user)}catch(err){authMessage(err.message||'Senha atualizada, mas não foi possível abrir o pátio.')}
+      }
+    });
     $('syncNowButton').addEventListener('click',syncNow);
     // A limpeza administrativa do aplicativo oficial não existe nesta versão de parceiros.
     const {data,error}=await sb.auth.getSession();
