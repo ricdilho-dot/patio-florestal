@@ -1,12 +1,12 @@
 {
-  "name": "Pátio Florestal",
-  "short_name": "Pátio Florestal",
+  "name": "Pátio Florestal — Parceiros",
+  "short_name": "Pátio Parceiros",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#166534",
-  "description": "Controle de estoque de madeira",
+  "description": "Versão de avaliação independente para parceiros",
   "icons": [
     {
       "src": "./icon-192.png",
