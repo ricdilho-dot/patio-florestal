@@ -16,16 +16,16 @@
 <div id="loginGate">
   <div class="card">
     <h2>Acesso ao Pátio Florestal</h2>
-    <p class="small">Entre com seu e-mail e senha para acessar o estoque compartilhado.</p>
+    <p class="small">Crie seu acesso ou entre com seu e-mail e senha. Cada parceiro terá seu próprio pátio e seus próprios dados.</p>
     <form id="loginForm" onsubmit="handleLogin(event); return false;">
       <label for="loginEmail">E-mail</label>
       <input id="loginEmail" type="email" autocomplete="username" required placeholder="seu@email.com">
       <label for="loginPassword">Senha</label>
       <input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Sua senha">
-      <button class="btn" id="loginButton" type="submit">Entrar</button>
+      <button class="btn" id="loginButton" type="submit">Entrar</button> <button class="btn secondary" type="button" id="signupButton" onclick="handleSignup()">Criar minha conta</button>
     </form>
     <p id="loginMessage"></p>
-    <p class="small">É necessário estar cadastrado e autorizado no sistema.</p>
+    <div id="createPatioPanel" style="display:none;margin-top:16px"><h3>Crie seu pátio</h3><label>Nome do seu pátio</label><input id="partnerPatioName" maxlength="120" placeholder="Ex.: Pátio do João"><button class="btn" type="button" id="createPatioButton" onclick="createPartnerPatio()">Criar pátio e entrar</button></div><p class="small">Na primeira entrada, você poderá criar seu pátio. Seus dados ficarão separados dos demais parceiros.</p>
   </div>
 </div>
 <header class="appHidden"><h1>🌳 Pátio Florestal 2.68</h1><p>Cadastro por lote, cubagem por rodo e descontos individuais</p>
@@ -49,7 +49,7 @@
 </main><div id="printArea" class="appHidden"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const KEY='patio_florestal_2_20_oficial';let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!db||!Array.isArray(db.logs))db={loads:[],logs:[],events:[]};db.datasetGeneration=Math.max(0,Number(db.datasetGeneration)||0);db.exits=db.exits||[];db.events=db.events||[];db.edits=db.edits||[];db.loads=db.loads||[];db.catalogs=db.catalogs||{species:[],drivers:[],suppliers:[]};db.speciesPrices=db.speciesPrices&&typeof db.speciesPrices==='object'?db.speciesPrices:{};db.supplierBank=db.supplierBank&&typeof db.supplierBank==='object'?db.supplierBank:{};['species','drivers','suppliers'].forEach(k=>db.catalogs[k]=Array.isArray(db.catalogs[k])?db.catalogs[k]:[]);db.loads.forEach(l=>{if(l.species)addCatalogValue('species',l.species);if(l.driver)addCatalogValue('drivers',l.driver);if(l.supplier)addCatalogValue('suppliers',l.supplier)});db.logs.forEach(x=>{if(x.species)addCatalogValue('species',x.species)});db.exits.forEach(e=>{if(e.driver)addCatalogValue('drivers',e.driver)});db.nextLogNumber=Math.max(1,Number(db.nextLogNumber)||1,...db.logs.map(x=>{let m=String(x.id).match(/^(\d+)/);return m?Number(m[1])+1:1;}));
+const KEY='patio_florestal_parceiros_v1';let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!db||!Array.isArray(db.logs))db={loads:[],logs:[],events:[]};db.datasetGeneration=Math.max(0,Number(db.datasetGeneration)||0);db.exits=db.exits||[];db.events=db.events||[];db.edits=db.edits||[];db.loads=db.loads||[];db.catalogs=db.catalogs||{species:[],drivers:[],suppliers:[]};db.speciesPrices=db.speciesPrices&&typeof db.speciesPrices==='object'?db.speciesPrices:{};db.supplierBank=db.supplierBank&&typeof db.supplierBank==='object'?db.supplierBank:{};['species','drivers','suppliers'].forEach(k=>db.catalogs[k]=Array.isArray(db.catalogs[k])?db.catalogs[k]:[]);db.loads.forEach(l=>{if(l.species)addCatalogValue('species',l.species);if(l.driver)addCatalogValue('drivers',l.driver);if(l.supplier)addCatalogValue('suppliers',l.supplier)});db.logs.forEach(x=>{if(x.species)addCatalogValue('species',x.species)});db.exits.forEach(e=>{if(e.driver)addCatalogValue('drivers',e.driver)});db.nextLogNumber=Math.max(1,Number(db.nextLogNumber)||1,...db.logs.map(x=>{let m=String(x.id).match(/^(\d+)/);return m?Number(m[1])+1:1;}));
 db.exits.forEach(e=>{if(!Array.isArray(e.logSnapshots))e.logSnapshots=(e.logIds||[]).map(id=>db.logs.find(x=>x.id===id)).filter(Boolean).map(x=>({id:x.id,loadId:x.loadId,species:x.species,rodo:x.rodo,len:x.len,volume:x.volume}))});db.logs.forEach(x=>{if(Number.isFinite(+x.rodo)&&Number.isFinite(+x.len)){x.gross=(x.rodo*x.rodo*x.len/16)/1000000;x.discount=x.kind==='oco'?x.o1*x.o2*x.len/1000000:x.kind==='mancha'?x.o1*x.o2*x.len/2000000:0;x.volume=Math.max(0,x.gross-x.discount)}});db.loads.forEach(l=>{if(l.freightLocked!==true){let a=db.logs.filter(x=>x.loadId===l.id),basis=l.freightBasis==='gross'?'gross':'net',volume=a.reduce((s,x)=>s+(Number(basis==='gross'?x.gross:x.volume)||0),0),rate=Math.max(0,Number(l.freightRate)||0);l.freightBasis=basis;l.freightRate=rate;l.freightVolume=volume;l.freightAmount=Math.round((volume*rate+Number.EPSILON)*100)/100;l.freightLocked=true}});localStorage.setItem(KEY,JSON.stringify(db));const $ = id => document.getElementById(id);$('date').value=new Date().toISOString().slice(0,10);$('exitDate').value=new Date().toISOString().slice(0,10);
 function persist(){localStorage.setItem(KEY,JSON.stringify(db));render();if(!applyingRemote){localDirty=true;localRevision++}return Promise.resolve(true)}function addCatalogValue(type,value){value=String(value||'').trim();if(!value)return;if(!db.catalogs)db.catalogs={species:[],drivers:[],suppliers:[]};if(!db.catalogs[type])db.catalogs[type]=[];if(!db.catalogs[type].some(x=>x.toLowerCase()===value.toLowerCase()))db.catalogs[type].push(value);db.catalogs[type].sort((a,b)=>a.localeCompare(b,'pt-BR'))}function fillSelect(el,type,placeholder){if(!el)return;let old=el.value;el.innerHTML='<option value="">'+placeholder+'</option>'+(db.catalogs[type]||[]).map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');if((db.catalogs[type]||[]).includes(old))el.value=old}function refreshCatalogSelects(){fillSelect($('supplier'),'suppliers','Selecione um fornecedor');fillSelect($('driver'),'drivers','Selecione um motorista');fillSelect($('species'),'species','Selecione uma espécie');fillSelect($('exitDriver'),'drivers','Selecione um motorista');document.querySelectorAll('.logSpecies').forEach(el=>fillSelect(el,'species','Selecione a espécie'))}function drawCatalogs(){let k=$('catalogType').value,labels={species:'Espécies',drivers:'Motoristas',suppliers:'Fornecedores'};let vals=db.catalogs[k]||[];$('catalogList').innerHTML='<h3>'+labels[k]+' cadastrados ('+vals.length+')</h3>'+(vals.length?vals.map((v,i)=>'<div class="row"><div style="flex:1"><b>'+esc(v)+'</b>'+(k==='species'?'<label>Preço por metro cúbico (R$)</label><input type="text" inputmode="decimal" value="'+(Number(db.speciesPrices[v.toLowerCase()])||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'" onchange="saveSpeciesPriceByIndex('+i+',this.value)" placeholder="Ex.: 850,00">':k==='suppliers'?supplierBankFields(v,i):'')+'</div><button class="btn danger" style="float:right" onclick="removeCatalog(&quot;'+k+'&quot;,'+i+')">Excluir da lista</button></div>').join(''):'<div class="empty">Nenhum nome cadastrado.</div>')}
 function supplierBankFields(name,index){let p=db.supplierBank[name.toLowerCase()]||{},fields=[['holder','Titular da conta'],['bank','Banco'],['agency','Agência'],['account','Conta'],['cpfCnpj','CPF / CNPJ'],['pix','Chave Pix']];return '<details id="supplierBank_'+index+'" style="margin-top:8px"><summary>Dados bancários (opcionais) — '+(fields.some(f=>String(p[f[0]]||'').trim())?'cadastrados':'preencher / editar')+'</summary>'+fields.map(f=>'<label>'+f[1]+'</label><input type="text" data-bank-field="'+f[0]+'" value="'+esc(p[f[0]]||'')+'" placeholder="'+f[1]+' (opcional)">').join('')+'<div class="actions"><button class="btn" type="button" onclick="saveSupplierBank('+index+',this)">Salvar dados bancários</button></div><p class="small">Os dados ficam salvos neste aparelho e são enviados à nuvem quando a sincronização for confirmada.</p></details>'}
@@ -67,7 +67,7 @@ async function refreshCloudBeforeEntry(){
     const queued=await saveQueue;
     if(queued===false)return false;
   }
-  const {data:row,error}=await sb.from('patio_state').select('version,data').eq('id',1).single();
+  const {data:row,error}=await sb.from('partner_patio_state').select('version,data').eq('patio_id',partnerPatioId).single();
   if(error){
     $('syncStatus').textContent='Falha ao atualizar antes do cadastro';
     alert('Não foi possível conferir a numeração mais recente na nuvem. O lote não foi cadastrado. Detalhe: '+error.message);
@@ -122,8 +122,8 @@ function runReport(){let from=$('reportFrom').value,to=$('reportTo').value,suppl
 $('runReport').onclick=runReport;$('clearReport').onclick=()=>{['reportFrom','reportTo','reportSupplier','reportSpecies'].forEach(id=>$(id).value='');runReport()};
 function render(){let a=db.logs.filter(x=>x.status==='Estoque');$('count').textContent=a.length;$('volume').textContent=fmt(a.reduce((s,x)=>s+x.volume,0));$('loads').textContent=db.loads.length}render();$('export').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-patio-florestal-2.20.json';a.click();URL.revokeObjectURL(a.href)};$('import').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.loads)||!Array.isArray(d.logs)||!Array.isArray(d.events))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db=d;persist();alert('Backup restaurado.')}}catch{alert('Arquivo inválido.')}e.target.value=''};
 
-const SUPABASE_URL='https://dyoltdcnloyaslvxtiml.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY='sb_publishable_K8EYPWNgEFljNrVIMnIWTw_Trq7tUso';
+const SUPABASE_URL='https://swqiwfdidotqffzvdzqq.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_BQ5yWufMdhMGQXGT6igHKA_fkugWTYT';
 let sb=null,remoteVersion=null,remoteReady=false,applyingRemote=false,localDirty=false,localRevision=0;
 let saveQueue=Promise.resolve(),pendingSaves=0,savingRemote=false,pollHandle=null;
 
@@ -148,29 +148,39 @@ function refreshCloudViews(){
   const active=document.querySelector('main section.active');
   if(active)show(active.id);
 }
-let currentUserRole=null;
+let currentUserRole=null,partnerPatioId=null,pendingPartnerUser=null;
 function authMessage(message,isError=true){const el=$('loginMessage');if(el){el.textContent=message||'';el.style.color=isError?'#982828':'#24613b'}}
 function showLoggedIn(user){
-  $('officialResetArea').style.display=currentUserRole==='admin'?'block':'none';
+  $('officialResetArea').style.display='none';
   $('loginGate').style.display='none';
   document.querySelectorAll('.appHidden').forEach(el=>el.classList.remove('appHidden'));
   $('accountBar').style.display='flex';
   $('userEmail').textContent=user.email||'Usuário conectado';
 }
 function showLoggedOut(){
-  remoteReady=false;remoteVersion=null;currentUserRole=null;
+  remoteReady=false;remoteVersion=null;currentUserRole=null;partnerPatioId=null;pendingPartnerUser=null;
+  $('createPatioPanel').style.display='none';
   if(pollHandle){clearInterval(pollHandle);pollHandle=null}
   $('accountBar').style.display='none';
   document.querySelectorAll('header,nav,main,#printArea').forEach(el=>el.classList.add('appHidden'));
   $('loginGate').style.display='block';
 }
 async function openCloudSession(user){
-  authMessage('Verificando autorização...',false);
-  const {data:member,error:memberError}=await sb.from('patio_members').select('role').eq('user_id',user.id).maybeSingle();
-  if(memberError)throw new Error('Não foi possível verificar seu acesso: '+memberError.message);
-  if(!member)throw new Error('Seu usuário ainda não foi autorizado pelo administrador do pátio.');
-  currentUserRole=member.role||null;
-  const {data:row,error:stateError}=await sb.from('patio_state').select('version,data').eq('id',1).single();
+  authMessage('Verificando seu pátio...',false);
+  const {data:members,error:memberError}=await sb.from('partner_memberships').select('patio_id,role').eq('user_id',user.id);
+  if(memberError)throw new Error('Não foi possível verificar seus pátios: '+memberError.message);
+  if(!members||!members.length){
+    pendingPartnerUser=user;
+    $('createPatioPanel').style.display='block';
+    $('loginForm').style.display='none';
+    $('signupButton').style.display='none';
+    $('loginEmail').value=user.email||'';
+    authMessage('Sua conta foi criada. Agora dê um nome ao seu pátio.',false);
+    return;
+  }
+  partnerPatioId=members[0].patio_id;
+  currentUserRole=members[0].role||null;
+  const {data:row,error:stateError}=await sb.from('partner_patio_state').select('version,data').eq('patio_id',partnerPatioId).single();
   if(stateError)throw new Error('Não foi possível carregar os dados compartilhados: '+stateError.message);
   // Antes de carregar a nuvem, incorpora qualquer cadastro que tenha ficado apenas neste aparelho.
   const localBeforeLogin=normalizeCloudDb(JSON.parse(JSON.stringify(db)));
@@ -272,10 +282,10 @@ async function saveCloudNow(){
     // Em caso de disputa, relê a versão vencedora, incorpora os cadastros locais e tenta novamente.
     for(let attempt=0;attempt<12;attempt++){
       const snapshot=JSON.parse(JSON.stringify(db));
-      const {data,error}=await sb.rpc('save_patio_state_v1',{p_expected_version:remoteVersion,p_data:snapshot});
+      const {data,error}=await sb.rpc('save_partner_patio_state_v1',{p_patio_id:partnerPatioId,p_expected_version:remoteVersion,p_data:snapshot});
       if(error)throw error;
       if(data&&data.ok===true){
-        const {data:verified,error:verifyError}=await sb.from('patio_state').select('version,data').eq('id',1).single();
+        const {data:verified,error:verifyError}=await sb.from('partner_patio_state').select('version,data').eq('patio_id',partnerPatioId).single();
         if(verifyError)throw new Error('A gravação foi enviada, mas não foi possível confirmar os dados na nuvem: '+verifyError.message);
         const cloudDb=normalizeCloudDb(verified.data);
         const missing=snapshot.logs.filter(x=>!cloudDb.logs.some(y=>String(y.id)===String(x.id)&&String(y.loadId)===String(x.loadId)));
@@ -297,7 +307,7 @@ async function saveCloudNow(){
         }
       }else{
         // Não confiar somente no conteúdo devolvido pelo RPC: buscar a versão atual diretamente.
-        const {data:latest,error:latestError}=await sb.from('patio_state').select('version,data').eq('id',1).single();
+        const {data:latest,error:latestError}=await sb.from('partner_patio_state').select('version,data').eq('patio_id',partnerPatioId).single();
         if(latestError)throw new Error('Não foi possível recuperar a versão mais recente da nuvem: '+latestError.message);
         remoteVersion=Number(latest.version)||remoteVersion;
         db=mergeCloudDb(db,normalizeCloudDb(latest.data));
@@ -347,6 +357,32 @@ async function syncNow(){
     if(button){button.disabled=false;button.textContent='Sincronizar agora'}
   }
 }
+async function handleSignup(){
+  if(!sb){authMessage('A conexão ainda não carregou. Atualize a página.');return}
+  const email=$('loginEmail').value.trim(),password=$('loginPassword').value;
+  if(!email||password.length<6){authMessage('Informe seu e-mail e uma senha com pelo menos 6 caracteres.');return}
+  const button=$('signupButton');button.disabled=true;button.textContent='Criando conta...';
+  try{
+    const {data,error}=await sb.auth.signUp({email,password});
+    if(error)throw error;
+    if(data.session&&data.user){await openCloudSession(data.user)}
+    else{authMessage('Cadastro iniciado. Confira seu e-mail para confirmar a conta e depois entre com sua senha.',false)}
+  }catch(err){authMessage(err.message||'Não foi possível criar a conta.')}
+  finally{button.disabled=false;button.textContent='Criar minha conta'}
+}
+async function createPartnerPatio(){
+  if(!sb||!pendingPartnerUser){authMessage('Entre ou crie sua conta primeiro.');return}
+  const name=$('partnerPatioName').value.trim();
+  if(name.length<2){authMessage('Informe um nome de pátio com pelo menos 2 letras.');return}
+  const button=$('createPatioButton');button.disabled=true;button.textContent='Criando pátio...';
+  try{
+    const {data,error}=await sb.rpc('create_partner_patio',{p_name:name});
+    if(error)throw error;
+    if(!data)throw new Error('O banco não confirmou a criação do pátio.');
+    await openCloudSession(pendingPartnerUser);
+  }catch(err){authMessage(err.message||'Não foi possível criar seu pátio.')}
+  finally{button.disabled=false;button.textContent='Criar pátio e entrar'}
+}
 async function handleLogin(event){
   event.preventDefault();
   if(!sb){authMessage('A conexão ainda não carregou. Atualize a página e tente novamente.');return}
@@ -369,7 +405,7 @@ async function startCloudApp(){
     sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
     $('logoutButton').addEventListener('click',async()=>{await sb.auth.signOut();showLoggedOut();authMessage('Você saiu do sistema.',false)});
     $('syncNowButton').addEventListener('click',syncNow);
-    $('officialResetButton').addEventListener('click',startOfficialReset);
+    // A limpeza administrativa do aplicativo oficial não existe nesta versão de parceiros.
     const {data,error}=await sb.auth.getSession();
     if(error)throw error;
     if(data.session&&data.session.user){
