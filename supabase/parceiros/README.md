@@ -20,16 +20,19 @@ O arquivo `supabase/parceiros/001_base_multiplos_patio.sql` cria tabelas e funç
 
 1. Criar um projeto Supabase exclusivo para parceiros.
 2. Executar o SQL acima nesse projeto novo e conferir as políticas de RLS.
-3. Criar o fluxo de cadastro/login, criação do pátio e seleção do pátio.
-4. Adaptar a cópia do aplicativo para ler e gravar em `partner_patio_state`, sempre enviando o `patio_id`.
-5. Garantir que a chave de armazenamento local seja exclusiva por usuário/pátio, para não reaproveitar dados locais do aplicativo oficial.
-6. Testar com dois usuários e dois pátios diferentes, inclusive tentando acessar dados cruzados.
-7. Publicar a versão de avaliação em um endereço separado e só então compartilhar o link com os parceiros.
+3. Concluído: fluxo inicial de cadastro/login e criação do próprio pátio.
+4. Concluído na primeira adaptação: leitura e gravação usam `partner_patio_state` e enviam o `patio_id`.
+5. Concluído: o armazenamento local também usa uma chave exclusiva por pátio.
+6. Pendente: testar com dois usuários e dois pátios diferentes, inclusive tentativas de acesso cruzado.
+7. Pendente: publicar em um endereço separado e só então compartilhar o link com os parceiros.
 
 ## Estado atual
 
 - Branch de desenvolvimento criada: `parceiros-teste`.
 - Estrutura inicial de banco multi-pátio documentada e preparada em SQL.
-- Ainda não existe link público de avaliação nem cadastro de parceiros publicado.
-- O SQL ainda não foi executado em um projeto Supabase; não inserir no projeto oficial.
-- O aplicativo oficial na branch `main` não foi alterado.
+- Projeto Supabase separado criado: `swqiwfdidotqffzvdzqq` (região São Paulo, status ativo).
+- Estrutura de banco aplicada e conferida no projeto separado; RLS ativado nas três tabelas.
+- O cadastro/login, criação de pátio e sincronização inicial foram adaptados na branch `parceiros-teste`.
+- Cache do PWA e identificação visual separados da edição oficial.
+- Ainda não existe link público de avaliação; falta publicar e realizar testes reais de isolamento com duas contas.
+- A branch `main` e o banco Supabase oficial não foram alterados.
