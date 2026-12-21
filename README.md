@@ -23,3 +23,11 @@ Esta branch contém uma edição separada do aplicativo, destinada a testes com 
 - [ ] Validar instalação PWA em hospedagem estática própria.
 
 **Não considerar pronto para uso comercial antes de concluir os testes com duas ou três contas.**
+
+## Link de avaliação inicial
+
+Aplicativo de parceiros publicado em uma Edge Function do projeto Supabase separado:
+
+https://swqiwfdidotqffzvdzqq.supabase.co/functions/v1/parceiros-app
+
+Esta hospedagem inicial serve para testar o fluxo no navegador. A instalação PWA/atalho independente será tratada em uma etapa própria. Não usar dados reais de operação antes dos testes de isolamento e sincronização.
